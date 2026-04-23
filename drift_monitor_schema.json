@@ -1,0 +1,339 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sendoeth/pf-consumer-drift-monitor/blob/main/drift_monitor_schema.json",
+  "title": "Consumer Drift Monitor Report",
+  "description": "Schema for consumer-side signal quality drift detection relative to adoption baseline.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "meta",
+    "adoption_baseline",
+    "current_window",
+    "rolling_windows",
+    "cusum_verdicts",
+    "sprt_verdicts",
+    "regime_conditional",
+    "alert_summary",
+    "remediation",
+    "hash_chain",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "meta": {
+      "$ref": "#/$defs/report_meta"
+    },
+    "adoption_baseline": {
+      "$ref": "#/$defs/adoption_baseline"
+    },
+    "current_window": {
+      "$ref": "#/$defs/metric_window"
+    },
+    "rolling_windows": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rolling_window_entry"
+      },
+      "minItems": 1,
+      "description": "Time-ordered rolling windows of accuracy, karma, and Brier."
+    },
+    "cusum_verdicts": {
+      "$ref": "#/$defs/cusum_verdicts"
+    },
+    "sprt_verdicts": {
+      "$ref": "#/$defs/sprt_verdicts"
+    },
+    "regime_conditional": {
+      "type": "object",
+      "description": "Per-regime performance breakdown.",
+      "additionalProperties": {
+        "$ref": "#/$defs/regime_section"
+      },
+      "minProperties": 1
+    },
+    "alert_summary": {
+      "$ref": "#/$defs/alert_summary"
+    },
+    "remediation": {
+      "$ref": "#/$defs/remediation"
+    },
+    "hash_chain": {
+      "$ref": "#/$defs/hash_chain"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/limitation"
+      },
+      "minItems": 4
+    }
+  },
+  "$defs": {
+    "report_meta": {
+      "type": "object",
+      "required": ["report_id", "generated_at", "generator_version", "content_hash", "source_artifact", "total_signals", "window_size_days", "baseline_size"],
+      "additionalProperties": false,
+      "properties": {
+        "report_id": {
+          "type": "string",
+          "pattern": "^CDM-"
+        },
+        "generated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "generator_version": {
+          "const": "1.0.0"
+        },
+        "content_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_artifact": {
+          "type": "string",
+          "description": "Path or URL to the resolved signals source."
+        },
+        "total_signals": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "window_size_days": {
+          "type": "number",
+          "minimum": 1
+        },
+        "baseline_size": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of signals in the adoption baseline window."
+        }
+      }
+    },
+    "adoption_baseline": {
+      "type": "object",
+      "required": ["start_date", "end_date", "signal_count", "accuracy", "brier_score", "karma", "per_symbol"],
+      "additionalProperties": false,
+      "properties": {
+        "start_date": { "type": "string" },
+        "end_date": { "type": "string" },
+        "signal_count": { "type": "integer", "minimum": 1 },
+        "accuracy": { "type": "number", "minimum": 0, "maximum": 1 },
+        "brier_score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "karma": { "type": "number" },
+        "per_symbol": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/symbol_metrics"
+          }
+        }
+      }
+    },
+    "metric_window": {
+      "type": "object",
+      "required": ["start_date", "end_date", "signal_count", "accuracy", "brier_score", "karma", "accuracy_delta", "brier_delta", "karma_delta"],
+      "additionalProperties": false,
+      "properties": {
+        "start_date": { "type": "string" },
+        "end_date": { "type": "string" },
+        "signal_count": { "type": "integer", "minimum": 0 },
+        "accuracy": { "type": "number", "minimum": 0, "maximum": 1 },
+        "brier_score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "karma": { "type": "number" },
+        "accuracy_delta": { "type": "number" },
+        "brier_delta": { "type": "number" },
+        "karma_delta": { "type": "number" }
+      }
+    },
+    "rolling_window_entry": {
+      "type": "object",
+      "required": ["window_id", "start_date", "end_date", "signal_count", "accuracy", "brier_score", "karma"],
+      "additionalProperties": false,
+      "properties": {
+        "window_id": { "type": "integer", "minimum": 0 },
+        "start_date": { "type": "string" },
+        "end_date": { "type": "string" },
+        "signal_count": { "type": "integer", "minimum": 0 },
+        "accuracy": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "brier_score": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "karma": { "type": ["number", "null"] }
+      }
+    },
+    "symbol_metrics": {
+      "type": "object",
+      "required": ["signal_count", "accuracy", "brier_score", "karma"],
+      "additionalProperties": false,
+      "properties": {
+        "signal_count": { "type": "integer", "minimum": 0 },
+        "accuracy": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "brier_score": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "karma": { "type": ["number", "null"] }
+      }
+    },
+    "cusum_verdicts": {
+      "type": "object",
+      "required": ["accuracy", "brier", "karma"],
+      "additionalProperties": false,
+      "properties": {
+        "accuracy": { "$ref": "#/$defs/cusum_result" },
+        "brier": { "$ref": "#/$defs/cusum_result" },
+        "karma": { "$ref": "#/$defs/cusum_result" }
+      }
+    },
+    "cusum_result": {
+      "type": "object",
+      "required": ["verdict", "cusum_value", "threshold", "drift_detected_at_signal", "direction"],
+      "additionalProperties": false,
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": ["NOMINAL", "DRIFT_DETECTED", "INSUFFICIENT_DATA"]
+        },
+        "cusum_value": { "type": "number" },
+        "threshold": { "type": "number" },
+        "drift_detected_at_signal": { "type": ["integer", "null"] },
+        "direction": {
+          "type": "string",
+          "enum": ["DEGRADING", "IMPROVING", "STABLE", "UNKNOWN"]
+        }
+      }
+    },
+    "sprt_verdicts": {
+      "type": "object",
+      "required": ["accuracy", "brier", "karma"],
+      "additionalProperties": false,
+      "properties": {
+        "accuracy": { "$ref": "#/$defs/sprt_result" },
+        "brier": { "$ref": "#/$defs/sprt_result" },
+        "karma": { "$ref": "#/$defs/sprt_result" }
+      }
+    },
+    "sprt_result": {
+      "type": "object",
+      "required": ["verdict", "log_likelihood_ratio", "upper_bound", "lower_bound", "samples_used", "decision"],
+      "additionalProperties": false,
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": ["NO_DRIFT", "DRIFT_DETECTED", "INCONCLUSIVE", "INSUFFICIENT_DATA"]
+        },
+        "log_likelihood_ratio": { "type": "number" },
+        "upper_bound": { "type": "number" },
+        "lower_bound": { "type": "number" },
+        "samples_used": { "type": "integer", "minimum": 0 },
+        "decision": {
+          "type": "string",
+          "enum": ["ACCEPT_H0", "ACCEPT_H1", "CONTINUE", "INSUFFICIENT_DATA"]
+        }
+      }
+    },
+    "regime_section": {
+      "type": "object",
+      "required": ["signal_count", "accuracy", "brier_score", "karma", "accuracy_vs_baseline", "drift_status"],
+      "additionalProperties": false,
+      "properties": {
+        "signal_count": { "type": "integer", "minimum": 0 },
+        "accuracy": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "brier_score": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "karma": { "type": ["number", "null"] },
+        "accuracy_vs_baseline": { "type": ["number", "null"] },
+        "drift_status": {
+          "type": "string",
+          "enum": ["NOMINAL", "DEGRADING", "IMPROVING", "INSUFFICIENT_DATA"]
+        }
+      }
+    },
+    "alert_summary": {
+      "type": "object",
+      "required": ["overall_severity", "alert_count", "alerts"],
+      "additionalProperties": false,
+      "properties": {
+        "overall_severity": {
+          "$ref": "#/$defs/severity_enum"
+        },
+        "alert_count": { "type": "integer", "minimum": 0 },
+        "alerts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/alert_item" }
+        }
+      }
+    },
+    "alert_item": {
+      "type": "object",
+      "required": ["alert_id", "severity", "metric", "description", "evidence"],
+      "additionalProperties": false,
+      "properties": {
+        "alert_id": { "type": "string" },
+        "severity": { "$ref": "#/$defs/severity_enum" },
+        "metric": { "type": "string" },
+        "description": { "type": "string" },
+        "evidence": { "type": "string" }
+      }
+    },
+    "severity_enum": {
+      "type": "string",
+      "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    },
+    "remediation": {
+      "type": "object",
+      "required": ["items"],
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/remediation_item" }
+        }
+      }
+    },
+    "remediation_item": {
+      "type": "object",
+      "required": ["severity", "issue", "action", "command"],
+      "additionalProperties": false,
+      "properties": {
+        "severity": { "$ref": "#/$defs/severity_enum" },
+        "issue": { "type": "string" },
+        "action": { "type": "string" },
+        "command": { "type": "string" }
+      }
+    },
+    "hash_chain": {
+      "type": "object",
+      "required": ["algorithm", "report_hash", "previous_report_hash", "chain_length", "artifact_hashes"],
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": { "const": "SHA-256" },
+        "report_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "previous_report_hash": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "chain_length": { "type": "integer", "minimum": 1 },
+        "artifact_hashes": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "limitation": {
+      "type": "object",
+      "required": ["id", "description", "bias_direction", "bias_magnitude"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^L\\d+" },
+        "description": { "type": "string" },
+        "bias_direction": {
+          "type": "string",
+          "enum": ["OVERSTATED_DRIFT", "UNDERSTATED_DRIFT", "INDETERMINATE"]
+        },
+        "bias_magnitude": {
+          "type": "string",
+          "enum": ["LOW", "MODERATE", "HIGH"]
+        }
+      }
+    }
+  }
+}
